@@ -5,3 +5,6 @@
 .DS_Store
 *.o
 *.elf
+
+# Third-party firmware kept locally for SD-card installs (not part of this project)
+CYD Firmwares/

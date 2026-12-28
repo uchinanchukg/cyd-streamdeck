@@ -1,0 +1,22 @@
+{
+  "name": "Windows",
+  "id": "windows",
+  "pages": [
+    [
+      { "label": "Prev",        "type": "media", "media": "prev" },
+      { "label": "Play/Pause",  "type": "media", "media": "play_pause" },
+      { "label": "Next",        "type": "media", "media": "next" },
+      { "label": "Mute",        "type": "media", "media": "mute" },
+
+      { "label": "Vol -",       "type": "media", "media": "vol_down" },
+      { "label": "Vol +",       "type": "media", "media": "vol_up" },
+      { "label": "Lock",        "type": "key",   "combo": "win+l" },
+      { "label": "Screenshot",  "type": "key",   "combo": "win+shift+s" },
+
+      { "label": "Task View",   "type": "key",   "combo": "win+tab" },
+      { "label": "Search",      "type": "key",   "combo": "win+s" },
+      { "label": "App Switch",  "type": "key",   "combo": "alt+tab" },
+      { "label": "To: Mac", "bg": "#00CC00", "fg": "#000000", "type": "profile", "target": "macos" }
+    ]
+  ]
+}

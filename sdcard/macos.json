@@ -3,20 +3,36 @@
   "id": "macos",
   "pages": [
     [
-      { "label": "Prev",        "type": "media", "media": "prev" },
-      { "label": "Play/Pause",  "type": "media", "media": "play_pause" },
-      { "label": "Next",        "type": "media", "media": "next" },
-      { "label": "Mute",        "type": "media", "media": "mute" },
+      { "label": "Prev",   "icon": "prev",       "type": "media", "media": "prev" },
+      { "label": "Play",   "icon": "play",       "type": "media", "media": "play_pause" },
+      { "label": "Next",   "icon": "next",       "type": "media", "media": "next" },
+      { "label": "Lock",   "icon": "lock",       "type": "key",   "combo": "cmd+ctrl+q" },
 
-      { "label": "Vol -",       "type": "media", "media": "vol_down" },
-      { "label": "Vol +",       "type": "media", "media": "vol_up" },
-      { "label": "Lock",        "type": "key",   "combo": "cmd+ctrl+q" },
-      { "label": "Screenshot",  "type": "key",   "combo": "cmd+shift+s" },
+      { "label": "Vol -",  "icon": "vol_down",   "type": "media", "media": "vol_down" },
+      { "label": "Vol +",  "icon": "vol_up",     "type": "media", "media": "vol_up" },
+      { "label": "Mute",   "icon": "mute",       "type": "media", "media": "mute" },
+      { "label": "Shot",   "icon": "screenshot", "type": "key",   "combo": "cmd+shift+s" },
 
-      { "label": "Mission Ctrl","type": "key",   "combo": "ctrl+up" },
-      { "label": "Spotlight",   "type": "key",   "combo": "cmd+space" },
-      { "label": "App Switch",  "type": "key",   "combo": "cmd+tab" },
-      { "label": "To: Win", "bg": "#00CC00", "fg": "#000000", "type": "profile", "target": "windows" }
+      { "label": "Mission","icon": "mission",    "type": "key",   "combo": "ctrl+up" },
+      { "label": "Search", "icon": "search",     "type": "key",   "combo": "cmd+space" },
+      { "label": "Apps",   "icon": "apps",       "type": "key",   "combo": "cmd+tab" },
+      { "label": "Page 2", "icon": "page_next",  "type": "page",  "target": 1 }
+    ],
+    [
+      { "label": "New Tab","icon": "new_tab",    "type": "key",   "combo": "cmd+t" },
+      { "label": "Close",  "icon": "close_tab",  "type": "key",   "combo": "cmd+w" },
+      { "label": "Reopen", "icon": "reopen_tab", "type": "key",   "combo": "cmd+shift+t" },
+      { "label": "Copy",   "icon": "copy",       "type": "key",   "combo": "cmd+c" },
+
+      { "label": "Desk <", "icon": "desktop_left",  "type": "key", "combo": "ctrl+left" },
+      { "label": "Desk >", "icon": "desktop_right", "type": "key", "combo": "ctrl+right" },
+      { "label": "Snap <", "icon": "snap_left",     "type": "key", "combo": "ctrl+alt+left" },
+      { "label": "Snap >", "icon": "snap_right",    "type": "key", "combo": "ctrl+alt+right" },
+
+      { "label": "Paste",  "icon": "paste",      "type": "key",   "combo": "cmd+v" },
+      { "label": "",       "type": "none" },
+      { "label": "To Win", "icon": "profile",    "type": "profile", "target": "windows" },
+      { "label": "Page 1", "icon": "page_prev",  "type": "page",  "target": 0 }
     ]
   ]
 }

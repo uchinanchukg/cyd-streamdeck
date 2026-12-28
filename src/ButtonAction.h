@@ -21,11 +21,41 @@ enum class MediaKey {
   VOLUME_MUTE
 };
 
+// Which icon to draw above a button's label. Drawn in code (no image
+// files). Chosen per button in JSON via "icon": "name".
+enum class IconId {
+  NONE,
+  PLAY_PAUSE,
+  NEXT,
+  PREV,
+  VOL_UP,
+  VOL_DOWN,
+  MUTE,
+  LOCK,
+  SCREENSHOT,
+  MISSION_CONTROL,
+  SEARCH,
+  APP_SWITCH,
+  PROFILE_SWITCH,
+  PAGE_NEXT,
+  PAGE_PREV,
+  NEW_TAB,
+  CLOSE_TAB,
+  REOPEN_TAB,
+  DESKTOP_LEFT,
+  DESKTOP_RIGHT,
+  WINDOW_LEFT,
+  WINDOW_RIGHT,
+  COPY,
+  PASTE
+};
+
 // A single button definition
 struct ButtonDef {
   String label;
   uint16_t bgColor = 0x0000;   // RGB565, 0 = use default theme color
   uint16_t fgColor = 0xFFFF;
+  IconId icon = IconId::NONE;
 
   ActionType type = ActionType::NONE;
 
@@ -53,18 +83,19 @@ struct Profile {
 // does not play well with brace-init across all toolchains, so we build
 // buttons explicitly via these small helpers instead.)
 
-inline ButtonDef makeMediaButton(const char *label, MediaKey mk,
+inline ButtonDef makeMediaButton(const char *label, MediaKey mk, IconId icon,
                                   uint16_t bg = 0, uint16_t fg = 0xFFFF) {
   ButtonDef b;
   b.label = label;
   b.bgColor = bg;
   b.fgColor = fg;
+  b.icon = icon;
   b.type = ActionType::MEDIA;
   b.media = mk;
   return b;
 }
 
-inline ButtonDef makeKeyButton(const char *label,
+inline ButtonDef makeKeyButton(const char *label, IconId icon,
                                 uint8_t mod0, uint8_t mod1, uint8_t mod2,
                                 uint8_t modCount, uint8_t key, bool keyIsChar,
                                 uint16_t bg = 0, uint16_t fg = 0xFFFF) {
@@ -72,6 +103,7 @@ inline ButtonDef makeKeyButton(const char *label,
   b.label = label;
   b.bgColor = bg;
   b.fgColor = fg;
+  b.icon = icon;
   b.type = ActionType::KEY;
   b.modifiers[0] = mod0;
   b.modifiers[1] = mod1;
@@ -83,12 +115,26 @@ inline ButtonDef makeKeyButton(const char *label,
 }
 
 inline ButtonDef makeProfileButton(const char *label, const char *targetId,
+                                    IconId icon = IconId::PROFILE_SWITCH,
                                     uint16_t bg = 0, uint16_t fg = 0xFFFF) {
   ButtonDef b;
   b.label = label;
   b.bgColor = bg;
   b.fgColor = fg;
+  b.icon = icon;
   b.type = ActionType::PROFILE;
   b.targetProfile = targetId;
+  return b;
+}
+
+inline ButtonDef makePageButton(const char *label, int targetPage, IconId icon,
+                                 uint16_t bg = 0, uint16_t fg = 0xFFFF) {
+  ButtonDef b;
+  b.label = label;
+  b.bgColor = bg;
+  b.fgColor = fg;
+  b.icon = icon;
+  b.type = ActionType::PAGE;
+  b.targetPage = targetPage;
   return b;
 }

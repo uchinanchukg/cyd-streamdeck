@@ -55,6 +55,34 @@ inline uint8_t parseModifierToken(const char *tok) {
   return 0;
 }
 
+inline IconId parseIconToken(const char *tok) {
+  String t = String(tok); t.toLowerCase();
+  if (t == "play" || t == "play_pause") return IconId::PLAY_PAUSE;
+  if (t == "next") return IconId::NEXT;
+  if (t == "prev" || t == "previous") return IconId::PREV;
+  if (t == "vol_up" || t == "volume_up") return IconId::VOL_UP;
+  if (t == "vol_down" || t == "volume_down") return IconId::VOL_DOWN;
+  if (t == "mute") return IconId::MUTE;
+  if (t == "lock") return IconId::LOCK;
+  if (t == "screenshot" || t == "camera") return IconId::SCREENSHOT;
+  if (t == "mission" || t == "mission_control" || t == "windows") return IconId::MISSION_CONTROL;
+  if (t == "search" || t == "spotlight") return IconId::SEARCH;
+  if (t == "apps" || t == "app_switch") return IconId::APP_SWITCH;
+  if (t == "profile" || t == "profile_switch") return IconId::PROFILE_SWITCH;
+  if (t == "page_next") return IconId::PAGE_NEXT;
+  if (t == "page_prev") return IconId::PAGE_PREV;
+  if (t == "new_tab") return IconId::NEW_TAB;
+  if (t == "close_tab") return IconId::CLOSE_TAB;
+  if (t == "reopen_tab") return IconId::REOPEN_TAB;
+  if (t == "desktop_left") return IconId::DESKTOP_LEFT;
+  if (t == "desktop_right") return IconId::DESKTOP_RIGHT;
+  if (t == "window_left" || t == "snap_left") return IconId::WINDOW_LEFT;
+  if (t == "window_right" || t == "snap_right") return IconId::WINDOW_RIGHT;
+  if (t == "copy") return IconId::COPY;
+  if (t == "paste") return IconId::PASTE;
+  return IconId::NONE;
+}
+
 inline MediaKey parseMediaToken(const char *tok) {
   String t = String(tok); t.toUpperCase();
   if (t == "PLAY_PAUSE" || t == "PLAYPAUSE") return MediaKey::PLAY_PAUSE;
@@ -144,6 +172,7 @@ inline bool loadProfileFromSD(const char *path, Profile &p) {
       b.label = (const char*)(bj["label"] | "");
       b.bgColor = parseColor(bj["bg"], 0x0000);
       b.fgColor = parseColor(bj["fg"], 0xFFFF);
+      b.icon = parseIconToken((const char*)(bj["icon"] | ""));
 
       String type = bj["type"] | "none";
       if (type == "key") {

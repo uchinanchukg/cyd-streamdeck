@@ -8,9 +8,11 @@
 #include <XPT2046_Touchscreen.h>
 #include <SD.h>
 #include <BleKeyboard.h>
+#include <Preferences.h>
 
 #include "config.h"
 #include "ButtonAction.h"
+#include "Icons.h"
 #include "ProfileLoader.h"
 
 TFT_eSPI tft = TFT_eSPI();
@@ -29,6 +31,14 @@ Profile currentProfile;
 int currentPage = 0;
 bool sdAvailable = false;
 
+// Screen rotation: 1 = landscape (USB on one side), 3 = landscape flipped
+// 180 (USB on the other side). Persisted in flash across reboots.
+Preferences prefs;
+uint8_t screenRotation = 1;
+
+// Status-bar rotate button hit area (set in drawStatusBar()).
+int rotateBtnX = 0, rotateBtnW = 0;
+
 // Raw touch calibration (adjust if taps land offset; see docs/CALIBRATION.md)
 #define TS_MINX 300
 #define TS_MAXX 3800
@@ -40,18 +50,50 @@ int lastTouchIndex = -1;
 
 // ---------- Drawing ----------
 
-uint16_t themeColorFor(int index) {
-  // Subtle alternating theme so an unconfigured grid isn't all one color
-  static bool built = false;
-  static uint16_t palette[4];
-  if (!built) {
-    palette[0] = tft.color565(40, 60, 90);
-    palette[1] = tft.color565(50, 50, 70);
-    palette[2] = tft.color565(45, 70, 60);
-    palette[3] = tft.color565(70, 50, 60);
-    built = true;
+// Color-by-function: group buttons by what they do so they're findable
+// at a glance. Used only when a button has no explicit "bg" in its JSON.
+uint16_t functionColorFor(const ButtonDef &b) {
+  switch (b.icon) {
+    // Media transport - teal
+    case IconId::PLAY_PAUSE:
+    case IconId::NEXT:
+    case IconId::PREV:
+      return tft.color565(0, 90, 95);
+    // Volume - blue
+    case IconId::VOL_UP:
+    case IconId::VOL_DOWN:
+    case IconId::MUTE:
+      return tft.color565(30, 60, 120);
+    // System - amber/orange
+    case IconId::LOCK:
+    case IconId::SCREENSHOT:
+      return tft.color565(130, 80, 20);
+    // Navigation / window management - purple
+    case IconId::MISSION_CONTROL:
+    case IconId::SEARCH:
+    case IconId::APP_SWITCH:
+    case IconId::DESKTOP_LEFT:
+    case IconId::DESKTOP_RIGHT:
+    case IconId::WINDOW_LEFT:
+    case IconId::WINDOW_RIGHT:
+      return tft.color565(80, 45, 110);
+    // Browser / tabs - slate
+    case IconId::NEW_TAB:
+    case IconId::CLOSE_TAB:
+    case IconId::REOPEN_TAB:
+    case IconId::COPY:
+    case IconId::PASTE:
+      return tft.color565(55, 65, 75);
+    // Page switch - dark green
+    case IconId::PAGE_NEXT:
+    case IconId::PAGE_PREV:
+      return tft.color565(20, 80, 40);
+    // Profile switch - green (kept distinct)
+    case IconId::PROFILE_SWITCH:
+      return tft.color565(0, 150, 60);
+    default:
+      return tft.color565(55, 55, 65);
   }
-  return palette[index % 4];
 }
 
 void drawStatusBar() {
@@ -73,6 +115,19 @@ void drawStatusBar() {
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
   String connLabel = bleKeyboard.isConnected() ? "BLE" : "...";
   tft.drawString(connLabel, SCREEN_W - 24, STATUS_BAR_H / 2);
+
+  // Rotate control: a small circular-arrow glyph to the left of the BLE
+  // label. Tapping it flips the screen 180 (landscape both ways). Drawn
+  // with primitives (the bitmap glyphs are 28px, too tall for this bar).
+  rotateBtnW = 24;
+  rotateBtnX = SCREEN_W - 24 - 28 - rotateBtnW;
+  int rcx = rotateBtnX + rotateBtnW / 2;
+  int rcy = STATUS_BAR_H / 2;
+  tft.drawCircle(rcx, rcy, 7, TFT_WHITE);
+  tft.drawCircle(rcx, rcy, 6, TFT_WHITE);
+  tft.fillRect(rcx, rcy - 9, 9, 3, TFT_BLACK);         // gap in the ring
+  tft.fillTriangle(rcx + 5, rcy - 10, rcx + 11, rcy - 7,
+                   rcx + 5, rcy - 4, TFT_WHITE);         // arrowhead
 }
 
 void drawButton(int index, bool pressed) {
@@ -85,20 +140,28 @@ void drawButton(int index, bool pressed) {
 
   ButtonDef &b = currentProfile.buttons[currentPage][index];
 
-  uint16_t bg = b.bgColor != 0 ? b.bgColor : themeColorFor(index);
+  uint16_t bg = b.bgColor != 0 ? b.bgColor : functionColorFor(b);
   if (pressed) {
-    // lighten/invert feedback on press
-    bg = TFT_WHITE;
+    bg = TFT_WHITE;  // invert feedback on press
   }
   uint16_t fg = pressed ? TFT_BLACK : b.fgColor;
 
   tft.fillRoundRect(x, y, w, h, 8, bg);
   tft.drawRoundRect(x, y, w, h, 8, TFT_DARKGREY);
 
-  tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(fg, bg);
-  tft.setTextSize(1);
-  tft.drawString(b.label.length() ? b.label : "-", x + w / 2, y + h / 2);
+  // Icon above, label below. If no icon, center the label vertically.
+  if (b.icon != IconId::NONE) {
+    drawIcon(tft, b.icon, x + w / 2, y + h / 2 - 7, ICON_SIZE, fg, bg);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(fg, bg);
+    tft.setTextSize(1);
+    tft.drawString(b.label.length() ? b.label : "", x + w / 2, y + h - 11);
+  } else {
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(fg, bg);
+    tft.setTextSize(1);
+    tft.drawString(b.label.length() ? b.label : "-", x + w / 2, y + h / 2);
+  }
 }
 
 void drawGrid() {
@@ -177,16 +240,42 @@ void handleButtonPress(int index) {
   }
 }
 
+// ---------- Rotation ----------
+
+void applyRotation() {
+  // Only the DISPLAY rotates here. Touch is kept at a fixed rotation (1)
+  // and we apply the 180 flip ourselves in mapTouch(), so the flip is
+  // handled in exactly one place (applying it in both the library and
+  // our code double-transforms and breaks the mapping).
+  tft.setRotation(screenRotation);
+}
+
+void toggleRotation() {
+  // Cycle between landscape (1) and landscape-flipped-180 (3).
+  screenRotation = (screenRotation == 1) ? 3 : 1;
+  prefs.putUChar("rot", screenRotation);
+  applyRotation();
+}
+
 // ---------- Touch handling ----------
 
-int touchToButtonIndex(int rawX, int rawY) {
-  // Map raw touch to screen coords. Rotation/axis mapping may need
-  // adjustment depending on physical mounting; see docs/CALIBRATION.md.
+// Maps a raw XPT2046 reading to screen pixel coordinates, accounting for
+// the current rotation so taps line up with what's drawn.
+void mapTouch(int rawX, int rawY, int &sx, int &sy) {
   int x = map(rawX, TS_MINX, TS_MAXX, 0, SCREEN_W);
   int y = map(rawY, TS_MINY, TS_MAXY, 0, SCREEN_H);
   x = constrain(x, 0, SCREEN_W - 1);
   y = constrain(y, 0, SCREEN_H - 1);
+  if (screenRotation == 3) {
+    // 180 flip: invert both axes
+    x = SCREEN_W - 1 - x;
+    y = SCREEN_H - 1 - y;
+  }
+  sx = x;
+  sy = y;
+}
 
+int screenToButtonIndex(int x, int y) {
   if (y < GRID_TOP) return -1; // status bar, not a button
   int col = x / BUTTON_W;
   int row = (y - GRID_TOP) / BUTTON_H;
@@ -205,21 +294,29 @@ void pollTouch() {
   if (p.z < 200 || p.z > 4000) return;
   if (p.x >= 8000 || p.y >= 8000) return;
 
-  int index = touchToButtonIndex(p.x, p.y);
+  int sx, sy;
+  mapTouch(p.x, p.y, sx, sy);
+  int index = screenToButtonIndex(sx, sy);
 
 #if DEBUG_TOUCH
-  int mx = map(p.x, TS_MINX, TS_MAXX, 0, SCREEN_W);
-  int my = map(p.y, TS_MINY, TS_MAXY, 0, SCREEN_H);
-  Serial.printf("TOUCH raw(x=%d y=%d z=%d) -> mapped(%d,%d) -> button=%d\n",
-                p.x, p.y, p.z, mx, my, index);
-  int cx = constrain(mx, 0, SCREEN_W - 1);
-  int cy = constrain(my, 0, SCREEN_H - 1);
-  tft.fillCircle(cx, cy, 3, TFT_GREEN);
+  Serial.printf("TOUCH raw(x=%d y=%d z=%d) -> screen(%d,%d) -> button=%d\n",
+                p.x, p.y, p.z, sx, sy, index);
+  tft.fillCircle(sx, sy, 3, TFT_GREEN);
 #endif
+
+  uint32_t now = millis();
+
+  // Status-bar rotate button (only in the top bar area)
+  if (sy < GRID_TOP && sx >= rotateBtnX && sx <= rotateBtnX + rotateBtnW) {
+    if (now - lastTouchMs < TOUCH_DEBOUNCE_MS) return;
+    lastTouchMs = now;
+    toggleRotation();
+    redrawAll();
+    return;
+  }
 
   if (index < 0) return;
 
-  uint32_t now = millis();
   if (now - lastTouchMs < TOUCH_DEBOUNCE_MS && index == lastTouchIndex) {
     return; // debounce repeated touch of the same button
   }
@@ -243,14 +340,21 @@ void initSD() {
 void setup() {
   Serial.begin(115200);
 
+  // Restore saved rotation (defaults to 1 = landscape).
+  prefs.begin("cyddeck", false);
+  screenRotation = prefs.getUChar("rot", 1);
+  if (screenRotation != 1 && screenRotation != 3) screenRotation = 1;
+
   tft.init();
-  tft.setRotation(1); // landscape, 320x240
+  tft.setRotation(screenRotation);
   tft.fillScreen(TFT_BLACK);
 
   pinMode(TFT_BL, OUTPUT);
   analogWrite(TFT_BL, DEFAULT_BRIGHTNESS);
 
   // Touch on its own dedicated VSPI instance (CYD touch pins).
+  // Keep the touch library at a FIXED rotation (1); the 180 flip is
+  // applied manually in mapTouch() so rotation is handled in one place.
   touchSPI.begin(XPT2046_CLK, XPT2046_MISO, XPT2046_MOSI, XPT2046_CS);
   ts.begin(touchSPI);
   ts.setRotation(1);

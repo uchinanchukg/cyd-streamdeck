@@ -62,15 +62,24 @@ Output: `.pio/build/cyd/firmware.bin`.
 
 **Option A — direct, bypassing Launcher (recommended for the first flash):**
 
+Use the bundled script with your serial port:
+
 ```
-esptool --port /dev/cu.usbserial-XXXX --baud 115200 \
-  write-flash 0x1000 .pio/build/cyd/firmware.bin
+cd dist
+./flash.sh /dev/cu.usbserial-XXXX
 ```
 
-(Adjust the offset if esptool complains; this firmware uses a custom
-partition table with the app at 0x1000-equivalent bootloader layout —
-check `partitions_cyd.csv` and the build log's reported offsets if in
-doubt.)
+It writes the four images at the standard ESP32 offsets:
+
+| Offset   | File                          |
+|----------|-------------------------------|
+| `0x1000` | `bootloader.bin`              |
+| `0x8000` | `partitions.bin`              |
+| `0xe000` | `boot_app0.bin`               |
+| `0x10000`| `cyd-streamdeck-firmware.bin` |
+
+(These offsets come directly from the build log and the generated
+partition table in `partitions_cyd.csv`.)
 
 **Option B — via bmorcelli/Launcher:**
 

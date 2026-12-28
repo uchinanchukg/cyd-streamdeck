@@ -15,11 +15,14 @@
 
 TFT_eSPI tft = TFT_eSPI();
 
-// Touch (XPT2046) and SD card both live on VSPI, with separate CS pins.
-// TFT_eSPI drives the display on its own (HSPI-style) pins configured
-// via build_flags, so there's no bus conflict with VSPI.
+// The XPT2046 touch controller on the CYD is wired to its own set of
+// SPI pins (GPIO 25/32/33/39), separate from both the display and the
+// SD card. It needs a dedicated SPIClass instance; sharing the global
+// SPI bus makes it read saturated/garbage values. We use the VSPI
+// peripheral for touch and HSPI for the SD card.
 XPT2046_Touchscreen ts(XPT2046_CS, XPT2046_IRQ);
-SPIClass sdSPI(VSPI);
+SPIClass touchSPI(VSPI);
+SPIClass sdSPI(HSPI);
 BleKeyboard bleKeyboard(BLE_DEVICE_NAME, "CYD", 100);
 
 Profile currentProfile;
@@ -195,7 +198,25 @@ void pollTouch() {
   if (!ts.touched()) return;
 
   TS_Point p = ts.getPoint();
+
+  // Ignore saturated/garbage reads (a floating or mis-wired XPT2046
+  // returns near-max values). A real press has a moderate pressure (z)
+  // and coordinates inside the ADC range.
+  if (p.z < 200 || p.z > 4000) return;
+  if (p.x >= 8000 || p.y >= 8000) return;
+
   int index = touchToButtonIndex(p.x, p.y);
+
+#if DEBUG_TOUCH
+  int mx = map(p.x, TS_MINX, TS_MAXX, 0, SCREEN_W);
+  int my = map(p.y, TS_MINY, TS_MAXY, 0, SCREEN_H);
+  Serial.printf("TOUCH raw(x=%d y=%d z=%d) -> mapped(%d,%d) -> button=%d\n",
+                p.x, p.y, p.z, mx, my, index);
+  int cx = constrain(mx, 0, SCREEN_W - 1);
+  int cy = constrain(my, 0, SCREEN_H - 1);
+  tft.fillCircle(cx, cy, 3, TFT_GREEN);
+#endif
+
   if (index < 0) return;
 
   uint32_t now = millis();
@@ -216,6 +237,7 @@ void pollTouch() {
 void initSD() {
   sdSPI.begin(SD_SCLK, SD_MISO, SD_MOSI, SD_CS);
   sdAvailable = SD.begin(SD_CS, sdSPI);
+  Serial.printf("SD init: %s\n", sdAvailable ? "OK" : "FAILED");
 }
 
 void setup() {
@@ -228,11 +250,9 @@ void setup() {
   pinMode(TFT_BL, OUTPUT);
   analogWrite(TFT_BL, DEFAULT_BRIGHTNESS);
 
-  // Touch uses the default SPI bus (VSPI pins), matching the standard
-  // CYD wiring. The SD card uses a separate SPIClass instance on the
-  // same physical bus with its own CS pin (see initSD()).
-  SPI.begin(XPT2046_CLK, XPT2046_MISO, XPT2046_MOSI, XPT2046_CS);
-  ts.begin();
+  // Touch on its own dedicated VSPI instance (CYD touch pins).
+  touchSPI.begin(XPT2046_CLK, XPT2046_MISO, XPT2046_MOSI, XPT2046_CS);
+  ts.begin(touchSPI);
   ts.setRotation(1);
 
   initSD();

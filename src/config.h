@@ -1,5 +1,11 @@
 #pragma once
 
+// ---- Debug ----
+// Set to 1 to print raw/mapped touch coordinates and the resolved button
+// index over serial, and draw a dot where touch is detected. Useful for
+// recalibrating touch; leave at 0 for normal use.
+#define DEBUG_TOUCH 0
+
 // ---- Grid layout ----
 #define GRID_COLS 4
 #define GRID_ROWS 3
